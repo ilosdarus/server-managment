@@ -4,20 +4,29 @@ import time
 import threading
 import base64
 import io
+import queue
 from datetime import datetime
 from flask import Flask, render_template, jsonify, request
-from flask_socketio import SocketIO, emit, join_room, leave_room
+from flask_socketio import SocketIO, emit
 from PIL import ImageGrab
 import ctypes
 from ctypes import wintypes
 
+try:
+    import tkinter as tk
+    from tkinter import scrolledtext
+    TKINTER_AVAILABLE = True
+except ImportError:
+    TKINTER_AVAILABLE = False
+
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'server-management-secret-key-2024'
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='eventlet')
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading', logger=False, engineio_logger=False)
 
-user_sessions = {}
 chat_messages = []
 active_users = {}
+chat_queue = queue.Queue()
+message_to_admin_queue = queue.Queue()
 
 class WindowsSessionManager:
     def __init__(self):
@@ -25,21 +34,11 @@ class WindowsSessionManager:
         self.user32 = ctypes.windll.user32
         
         self.WTS_CURRENT_SERVER_HANDLE = wintypes.HANDLE(0)
-        self.WTSUserName = 5
-        self.WTSDomainName = 7
-        self.WTSConnectState = 8
         
         self.WTS_CONNECTSTATE_CLASS = ctypes.c_int
         self.WTSActive = 0
         self.WTSConnected = 1
-        self.WTSConnectQuery = 2
-        self.WTSShadow = 3
         self.WTSDisconnected = 4
-        self.WTSIdle = 5
-        self.WTSListen = 6
-        self.WTSReset = 7
-        self.WTSDown = 8
-        self.WTSInit = 9
         
         self.WTS_SESSION_INFO_1W = type('WTS_SESSION_INFO_1W', (ctypes.Structure,), {
             '_fields_': [
@@ -83,7 +82,7 @@ class WindowsSessionManager:
                 
                 self.wtsapi32.WTSFreeMemoryExW(2, pSessionInfo, pCount.value)
         except Exception as e:
-            print(f"Error enumerating sessions: {e}")
+            pass
         
         return sessions
 
@@ -91,14 +90,7 @@ class WindowsSessionManager:
         states = {
             self.WTSActive: 'Active',
             self.WTSConnected: 'Connected',
-            self.WTSConnectQuery: 'ConnectQuery',
-            self.WTSShadow: 'Shadow',
             self.WTSDisconnected: 'Disconnected',
-            self.WTSIdle: 'Idle',
-            self.WTSListen: 'Listen',
-            self.WTSReset: 'Reset',
-            self.WTSDown: 'Down',
-            self.WTSInit: 'Init'
         }
         return states.get(state, 'Unknown')
 
@@ -118,7 +110,6 @@ class WindowsSessionManager:
             )
             return result != 0
         except Exception as e:
-            print(f"Error sending message: {e}")
             return False
 
     def show_message_box(self, message):
@@ -126,33 +117,48 @@ class WindowsSessionManager:
             self.user32.MessageBoxW(0, message, "服务器管理工具消息", 0x40 | 0x1)
             return True
         except Exception as e:
-            print(f"Error showing message box: {e}")
             return False
 
 session_manager = WindowsSessionManager()
 
+psutil.cpu_percent(interval=0.1)
+
 def get_system_info():
-    cpu_percent = psutil.cpu_percent(interval=0.1)
-    memory = psutil.virtual_memory()
-    memory_percent = memory.percent
-    memory_used = memory.used
-    memory_total = memory.total
+    try:
+        cpu_percent = psutil.cpu_percent(interval=None)
+        if cpu_percent is None:
+            cpu_percent = 0
+    except:
+        cpu_percent = 0
+    
+    try:
+        memory = psutil.virtual_memory()
+        memory_percent = memory.percent
+        memory_used = memory.used
+        memory_total = memory.total
+    except:
+        memory_percent = 0
+        memory_used = 0
+        memory_total = 0
     
     partitions = []
-    for partition in psutil.disk_partitions():
-        try:
-            usage = psutil.disk_usage(partition.mountpoint)
-            partitions.append({
-                'device': partition.device,
-                'mountpoint': partition.mountpoint,
-                'fstype': partition.fstype,
-                'total': usage.total,
-                'used': usage.used,
-                'free': usage.free,
-                'percent': usage.percent
-            })
-        except PermissionError:
-            continue
+    try:
+        for partition in psutil.disk_partitions():
+            try:
+                usage = psutil.disk_usage(partition.mountpoint)
+                partitions.append({
+                    'device': partition.device,
+                    'mountpoint': partition.mountpoint,
+                    'fstype': partition.fstype,
+                    'total': usage.total,
+                    'used': usage.used,
+                    'free': usage.free,
+                    'percent': usage.percent
+                })
+            except (PermissionError, OSError):
+                continue
+    except:
+        pass
     
     return {
         'cpu_percent': cpu_percent,
@@ -163,29 +169,23 @@ def get_system_info():
         'timestamp': time.time()
     }
 
-def get_process_list(sort_by='cpu_percent', reverse=True):
+def get_process_list():
     processes = []
-    for proc in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_percent', 'status']):
-        try:
-            processes.append({
-                'pid': proc.info['pid'],
-                'name': proc.info['name'],
-                'cpu_percent': proc.info['cpu_percent'] or 0,
-                'memory_percent': proc.info['memory_percent'] or 0,
-                'status': proc.info['status']
-            })
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            continue
-    
-    key_map = {
-        'pid': 'pid',
-        'name': 'name',
-        'cpu_percent': 'cpu_percent',
-        'memory_percent': 'memory_percent'
-    }
-    
-    sort_key = key_map.get(sort_by, 'cpu_percent')
-    processes.sort(key=lambda x: x[sort_key], reverse=reverse)
+    try:
+        for proc in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_percent', 'status']):
+            try:
+                info = proc.info
+                processes.append({
+                    'pid': info['pid'],
+                    'name': info['name'],
+                    'cpu_percent': info['cpu_percent'] or 0,
+                    'memory_percent': info['memory_percent'] or 0,
+                    'status': info['status']
+                })
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+    except:
+        pass
     
     return processes
 
@@ -198,17 +198,20 @@ def take_screenshot():
         img_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
         return f'data:image/png;base64,{img_base64}'
     except Exception as e:
-        print(f"Error taking screenshot: {e}")
         return None
 
+cpu_history = []
+memory_history = []
+timestamps = []
+max_data_points = 60
+
 def background_system_monitor():
-    cpu_history = []
-    memory_history = []
-    timestamps = []
-    max_data_points = 60
+    global cpu_history, memory_history, timestamps
     
     while True:
         try:
+            start_time = time.time()
+            
             system_info = get_system_info()
             
             current_time = datetime.now().strftime('%H:%M:%S')
@@ -221,23 +224,166 @@ def background_system_monitor():
                 cpu_history.pop(0)
                 memory_history.pop(0)
             
-            socketio.emit('system_update', {
-                'system_info': system_info,
-                'cpu_history': cpu_history,
-                'memory_history': memory_history,
-                'timestamps': timestamps
-            })
+            try:
+                socketio.emit('system_update', {
+                    'system_info': system_info,
+                    'cpu_history': list(cpu_history),
+                    'memory_history': list(memory_history),
+                    'timestamps': list(timestamps)
+                })
+            except:
+                pass
             
             processes = get_process_list()
-            socketio.emit('process_update', {'processes': processes})
+            try:
+                socketio.emit('process_update', {'processes': processes})
+            except:
+                pass
             
             sessions = session_manager.get_active_sessions()
-            socketio.emit('sessions_update', {'sessions': sessions})
+            try:
+                socketio.emit('sessions_update', {'sessions': sessions})
+            except:
+                pass
             
-            socketio.sleep(1)
+            elapsed = time.time() - start_time
+            sleep_time = max(0.05, 1.0 - elapsed)
+            time.sleep(sleep_time)
+            
         except Exception as e:
-            print(f"Error in background monitor: {e}")
-            socketio.sleep(1)
+            time.sleep(0.5)
+
+class ChatWindow:
+    def __init__(self):
+        self.root = None
+        self.chat_display = None
+        self.input_entry = None
+        self.running = False
+        
+    def create_window(self):
+        if not TKINTER_AVAILABLE:
+            print("Tkinter not available, backend chat window disabled")
+            return
+        
+        self.root = tk.Tk()
+        self.root.title("服务器管理工具 - 后端聊天界面")
+        self.root.geometry("500x600")
+        self.root.configure(bg='#2d2d2d')
+        
+        header = tk.Label(self.root, text="💬 后端聊天界面", font=('Arial', 14, 'bold'), 
+                          bg='#2d2d2d', fg='#00d4ff')
+        header.pack(pady=10)
+        
+        info_label = tk.Label(self.root, text="在此回复消息会发送到前端网页", 
+                              font=('Arial', 9), bg='#2d2d2d', fg='#888')
+        info_label.pack(pady=(0, 10))
+        
+        self.chat_display = scrolledtext.ScrolledText(self.root, width=60, height=25, 
+                                                        bg='#1e1e1e', fg='#e0e0e0', 
+                                                        font=('Consolas', 10))
+        self.chat_display.pack(padx=10, pady=5)
+        self.chat_display.config(state=tk.DISABLED)
+        
+        self.chat_display.tag_configure('admin', foreground='#00ff88')
+        self.chat_display.tag_configure('user', foreground='#00d4ff')
+        self.chat_display.tag_configure('system', foreground='#ffaa00')
+        self.chat_display.tag_configure('time', foreground='#666666')
+        
+        input_frame = tk.Frame(self.root, bg='#2d2d2d')
+        input_frame.pack(fill=tk.X, padx=10, pady=10)
+        
+        self.input_entry = tk.Entry(input_frame, bg='#1e1e1e', fg='#e0e0e0', 
+                                     font=('Consolas', 10), insertbackground='white')
+        self.input_entry.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self.input_entry.bind('<Return>', lambda e: self.send_message())
+        
+        send_btn = tk.Button(input_frame, text="发送", command=self.send_message,
+                             bg='#00d4ff', fg='white', font=('Arial', 10, 'bold'),
+                             relief=tk.FLAT, padx=15)
+        send_btn.pack(side=tk.RIGHT, padx=(10, 0))
+        
+        self.add_message("system", "系统", "聊天界面已启动。前端发送的消息会显示在这里。")
+        
+        self.root.protocol("WM_DELETE_WINDOW", self.on_close)
+        
+        self.running = True
+        self.check_queue()
+        
+    def add_message(self, sender_type, sender, message):
+        if self.chat_display is None:
+            return
+        
+        timestamp = datetime.now().strftime('%H:%M:%S')
+        
+        self.chat_display.config(state=tk.NORMAL)
+        
+        self.chat_display.insert(tk.END, f"[{timestamp}] ", 'time')
+        
+        if sender_type == 'admin':
+            self.chat_display.insert(tk.END, f"前端管理员", 'admin')
+        elif sender_type == 'user':
+            self.chat_display.insert(tk.END, f"后端", 'user')
+        else:
+            self.chat_display.insert(tk.END, f"[{sender}]", 'system')
+        
+        self.chat_display.insert(tk.END, f": {message}\n")
+        
+        self.chat_display.see(tk.END)
+        self.chat_display.config(state=tk.DISABLED)
+        
+    def send_message(self):
+        if self.input_entry is None:
+            return
+        
+        message = self.input_entry.get().strip()
+        if not message:
+            return
+        
+        self.input_entry.delete(0, tk.END)
+        
+        self.add_message('user', '后端', message)
+        
+        chat_msg = {
+            'sender': 'user',
+            'message': message,
+            'timestamp': datetime.now().strftime('%H:%M:%S')
+        }
+        chat_messages.append(chat_msg)
+        
+        try:
+            socketio.emit('chat_message', chat_msg)
+        except:
+            pass
+        
+    def check_queue(self):
+        if not self.running:
+            return
+        
+        try:
+            while True:
+                try:
+                    msg = chat_queue.get_nowait()
+                    self.add_message('admin', '前端', msg['message'])
+                except queue.Empty:
+                    break
+        except:
+            pass
+        
+        if self.root:
+            self.root.after(100, self.check_queue)
+        
+    def on_close(self):
+        self.running = False
+        if self.root:
+            self.root.destroy()
+        
+    def run(self):
+        if TKINTER_AVAILABLE:
+            self.create_window()
+            if self.root:
+                self.root.mainloop()
+
+chat_window = ChatWindow()
 
 @app.route('/')
 def index():
@@ -284,16 +430,15 @@ def api_send_message():
             result = session_manager.show_message_box(message)
         
         if result:
-            chat_messages.append({
+            chat_msg = {
                 'sender': 'admin',
                 'message': message,
                 'timestamp': datetime.now().strftime('%H:%M:%S')
-            })
-            socketio.emit('chat_message', {
-                'sender': 'admin',
-                'message': message,
-                'timestamp': datetime.now().strftime('%H:%M:%S')
-            })
+            }
+            chat_messages.append(chat_msg)
+            chat_queue.put(chat_msg)
+            
+            socketio.emit('chat_message', chat_msg)
             return jsonify({'success': True, 'message': 'Message sent'})
         else:
             return jsonify({'success': False, 'error': 'Failed to send message'})
@@ -302,18 +447,25 @@ def api_send_message():
 
 @socketio.on('connect')
 def handle_connect():
-    print(f'Client connected: {request.sid}')
     active_users[request.sid] = {
         'connected_at': datetime.now()
     }
     emit('connection_status', {'status': 'connected'})
     
+    emit('initial_data', {
+        'cpu_history': list(cpu_history),
+        'memory_history': list(memory_history),
+        'timestamps': list(timestamps),
+        'system_info': get_system_info(),
+        'processes': get_process_list(),
+        'sessions': session_manager.get_active_sessions()
+    })
+    
     if chat_messages:
-        emit('chat_history', {'messages': chat_messages[-50:]})
+        emit('chat_history', {'messages': list(chat_messages[-50:])})
 
 @socketio.on('disconnect')
 def handle_disconnect():
-    print(f'Client disconnected: {request.sid}')
     if request.sid in active_users:
         del active_users[request.sid]
 
@@ -326,16 +478,15 @@ def handle_screenshot():
 def handle_chat_message(data):
     message = data.get('message', '')
     if message:
-        chat_messages.append({
+        chat_msg = {
             'sender': 'admin',
             'message': message,
             'timestamp': datetime.now().strftime('%H:%M:%S')
-        })
-        socketio.emit('chat_message', {
-            'sender': 'admin',
-            'message': message,
-            'timestamp': datetime.now().strftime('%H:%M:%S')
-        })
+        }
+        chat_messages.append(chat_msg)
+        chat_queue.put(chat_msg)
+        
+        socketio.emit('chat_message', chat_msg)
         
         try:
             session_manager.show_message_box(f"管理员消息: {message}")
@@ -353,16 +504,23 @@ def handle_kill_process(data):
         except Exception as e:
             emit('kill_result', {'success': False, 'error': str(e), 'pid': pid})
 
-@socketio.on('sort_processes')
-def handle_sort_processes(data):
-    sort_by = data.get('sort_by', 'cpu_percent')
-    reverse = data.get('reverse', True)
-    processes = get_process_list(sort_by, reverse)
-    emit('process_update', {'processes': processes})
-
-if __name__ == '__main__':
-    socketio.start_background_task(background_system_monitor)
-    
+def run_flask():
     print(f"Server Management Tool starting on port 31299...")
     print(f"Open your browser and visit: http://localhost:31299")
-    socketio.run(app, host='0.0.0.0', port=31299, debug=False)
+    socketio.run(app, host='0.0.0.0', port=31299, debug=False, use_reloader=False)
+
+if __name__ == '__main__':
+    monitor_thread = threading.Thread(target=background_system_monitor)
+    monitor_thread.daemon = True
+    monitor_thread.start()
+    
+    flask_thread = threading.Thread(target=run_flask)
+    flask_thread.daemon = True
+    flask_thread.start()
+    
+    if TKINTER_AVAILABLE:
+        chat_window.run()
+    else:
+        print("Tkinter not available. Running without backend chat window.")
+        while True:
+            time.sleep(1)
