@@ -21,12 +21,15 @@ except ImportError:
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'server-management-secret-key-2024'
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading', logger=False, engineio_logger=False)
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading', logger=False, engineio_logger=False, ping_timeout=60, ping_interval=25)
 
 chat_messages = []
 active_users = {}
 chat_queue = queue.Queue()
-message_to_admin_queue = queue.Queue()
+
+cached_processes = []
+process_cache_time = 0
+PROCESS_CACHE_DURATION = 2.0
 
 class WindowsSessionManager:
     def __init__(self):
@@ -34,7 +37,6 @@ class WindowsSessionManager:
         self.user32 = ctypes.windll.user32
         
         self.WTS_CURRENT_SERVER_HANDLE = wintypes.HANDLE(0)
-        
         self.WTS_CONNECTSTATE_CLASS = ctypes.c_int
         self.WTSActive = 0
         self.WTSConnected = 1
@@ -81,7 +83,7 @@ class WindowsSessionManager:
                         })
                 
                 self.wtsapi32.WTSFreeMemoryExW(2, pSessionInfo, pCount.value)
-        except Exception as e:
+        except:
             pass
         
         return sessions
@@ -109,14 +111,14 @@ class WindowsSessionManager:
                 True
             )
             return result != 0
-        except Exception as e:
+        except:
             return False
 
     def show_message_box(self, message):
         try:
             self.user32.MessageBoxW(0, message, "服务器管理工具消息", 0x40 | 0x1)
             return True
-        except Exception as e:
+        except:
             return False
 
 session_manager = WindowsSessionManager()
@@ -141,6 +143,15 @@ def get_system_info():
         memory_used = 0
         memory_total = 0
     
+    return {
+        'cpu_percent': cpu_percent,
+        'memory_percent': memory_percent,
+        'memory_used': memory_used,
+        'memory_total': memory_total,
+        'timestamp': time.time()
+    }
+
+def get_disk_info():
     partitions = []
     try:
         for partition in psutil.disk_partitions():
@@ -159,22 +170,23 @@ def get_system_info():
                 continue
     except:
         pass
-    
-    return {
-        'cpu_percent': cpu_percent,
-        'memory_percent': memory_percent,
-        'memory_used': memory_used,
-        'memory_total': memory_total,
-        'partitions': partitions,
-        'timestamp': time.time()
-    }
+    return partitions
 
-def get_process_list():
+def get_process_list_fast():
+    global cached_processes, process_cache_time
+    
+    current_time = time.time()
+    
+    if current_time - process_cache_time < PROCESS_CACHE_DURATION and cached_processes:
+        return cached_processes
+    
     processes = []
     try:
         for proc in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_percent', 'status']):
             try:
                 info = proc.info
+                if info['pid'] == 0:
+                    continue
                 processes.append({
                     'pid': info['pid'],
                     'name': info['name'],
@@ -182,11 +194,13 @@ def get_process_list():
                     'memory_percent': info['memory_percent'] or 0,
                     'status': info['status']
                 })
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
+            except:
                 continue
     except:
         pass
     
+    cached_processes = processes
+    process_cache_time = current_time
     return processes
 
 def take_screenshot():
@@ -197,7 +211,7 @@ def take_screenshot():
         buffer.seek(0)
         img_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
         return f'data:image/png;base64,{img_base64}'
-    except Exception as e:
+    except:
         return None
 
 cpu_history = []
@@ -205,12 +219,19 @@ memory_history = []
 timestamps = []
 max_data_points = 60
 
+disk_info_cache = []
+disk_cache_time = 0
+DISK_CACHE_DURATION = 5.0
+
 def background_system_monitor():
-    global cpu_history, memory_history, timestamps
+    global cpu_history, memory_history, timestamps, disk_info_cache, disk_cache_time
+    
+    process_counter = 0
+    disk_counter = 0
     
     while True:
         try:
-            start_time = time.time()
+            loop_start = time.time()
             
             system_info = get_system_info()
             
@@ -234,20 +255,36 @@ def background_system_monitor():
             except:
                 pass
             
-            processes = get_process_list()
-            try:
-                socketio.emit('process_update', {'processes': processes})
-            except:
-                pass
+            process_counter += 1
+            if process_counter >= 2:
+                process_counter = 0
+                processes = get_process_list_fast()
+                try:
+                    socketio.emit('process_update', {'processes': processes})
+                except:
+                    pass
             
-            sessions = session_manager.get_active_sessions()
+            disk_counter += 1
+            if disk_counter >= 5:
+                disk_counter = 0
+                current_time_disk = time.time()
+                if current_time_disk - disk_cache_time >= DISK_CACHE_DURATION:
+                    disk_info_cache = get_disk_info()
+                    disk_cache_time = current_time_disk
+                
+                try:
+                    socketio.emit('disk_update', {'partitions': disk_info_cache})
+                except:
+                    pass
+            
             try:
+                sessions = session_manager.get_active_sessions()
                 socketio.emit('sessions_update', {'sessions': sessions})
             except:
                 pass
             
-            elapsed = time.time() - start_time
-            sleep_time = max(0.05, 1.0 - elapsed)
+            elapsed = time.time() - loop_start
+            sleep_time = max(0.02, 1.0 - elapsed)
             time.sleep(sleep_time)
             
         except Exception as e:
@@ -411,8 +448,8 @@ def api_kill_process():
         return jsonify({'success': False, 'error': 'Process not found'})
     except psutil.AccessDenied:
         return jsonify({'success': False, 'error': 'Access denied'})
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)})
+    except:
+        return jsonify({'success': False, 'error': 'Unknown error'})
 
 @app.route('/api/send_message', methods=['POST'])
 def api_send_message():
@@ -442,8 +479,8 @@ def api_send_message():
             return jsonify({'success': True, 'message': 'Message sent'})
         else:
             return jsonify({'success': False, 'error': 'Failed to send message'})
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)})
+    except:
+        return jsonify({'success': False, 'error': 'Unknown error'})
 
 @socketio.on('connect')
 def handle_connect():
@@ -452,12 +489,17 @@ def handle_connect():
     }
     emit('connection_status', {'status': 'connected'})
     
+    initial_disk = get_disk_info()
+    disk_info_cache = initial_disk
+    disk_cache_time = time.time()
+    
     emit('initial_data', {
         'cpu_history': list(cpu_history),
         'memory_history': list(memory_history),
         'timestamps': list(timestamps),
         'system_info': get_system_info(),
-        'processes': get_process_list(),
+        'processes': get_process_list_fast(),
+        'partitions': initial_disk,
         'sessions': session_manager.get_active_sessions()
     })
     
@@ -507,9 +549,14 @@ def handle_kill_process(data):
 def run_flask():
     print(f"Server Management Tool starting on port 31299...")
     print(f"Open your browser and visit: http://localhost:31299")
-    socketio.run(app, host='0.0.0.0', port=31299, debug=False, use_reloader=False)
+    socketio.run(app, host='0.0.0.0', port=31299, debug=False, use_reloader=False, allow_unsafe_werkzeug=True)
 
 if __name__ == '__main__':
+    disk_info_cache = get_disk_info()
+    disk_cache_time = time.time()
+    
+    get_process_list_fast()
+    
     monitor_thread = threading.Thread(target=background_system_monitor)
     monitor_thread.daemon = True
     monitor_thread.start()

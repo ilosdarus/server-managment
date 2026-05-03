@@ -7,66 +7,44 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/socket.io-client@4.7.2/dist/socket.io.min.js"></script>
     <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
             min-height: 100vh;
             color: #e0e0e0;
         }
-        
         .header {
             background: rgba(0, 0, 0, 0.3);
             padding: 15px 20px;
             text-align: center;
             border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
-        
         .header h1 {
             color: #00d4ff;
             font-size: 24px;
             text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
         }
-        
-        .connection-status {
-            margin-top: 8px;
-            font-size: 13px;
-        }
-        
-        .connected {
-            color: #00ff88;
-        }
-        
-        .disconnected {
-            color: #ff4444;
-        }
-        
+        .connection-status { margin-top: 8px; font-size: 13px; }
+        .connected { color: #00ff88; }
+        .disconnected { color: #ff4444; }
         .container {
             max-width: 1800px;
             margin: 15px auto;
             padding: 0 15px;
         }
-        
         .grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 15px;
             margin-bottom: 15px;
         }
-        
         .card {
             background: rgba(255, 255, 255, 0.05);
             border-radius: 10px;
             padding: 15px;
             border: 1px solid rgba(255, 255, 255, 0.1);
-            backdrop-filter: blur(10px);
         }
-        
         .card h2 {
             color: #00d4ff;
             margin-bottom: 12px;
@@ -75,7 +53,6 @@
             align-items: center;
             gap: 8px;
         }
-        
         .card h2::before {
             content: '';
             width: 3px;
@@ -83,19 +60,13 @@
             background: #00d4ff;
             border-radius: 2px;
         }
-        
-        .chart-container {
-            position: relative;
-            height: 220px;
-        }
-        
+        .chart-container { position: relative; height: 220px; }
         .metrics-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 12px;
             margin-bottom: 15px;
         }
-        
         .metric-card {
             background: rgba(0, 212, 255, 0.1);
             border-radius: 6px;
@@ -103,78 +74,28 @@
             text-align: center;
             border: 1px solid rgba(0, 212, 255, 0.2);
         }
-        
-        .metric-label {
-            font-size: 11px;
-            color: #888;
-            margin-bottom: 4px;
-        }
-        
-        .metric-value {
-            font-size: 24px;
-            font-weight: bold;
-            color: #00d4ff;
-        }
-        
-        .metric-unit {
-            font-size: 12px;
-            color: #888;
-        }
-        
-        .disk-list {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-        
+        .metric-label { font-size: 11px; color: #888; margin-bottom: 4px; }
+        .metric-value { font-size: 24px; font-weight: bold; color: #00d4ff; }
+        .metric-unit { font-size: 12px; color: #888; }
+        .disk-list { display: flex; flex-direction: column; gap: 12px; }
         .disk-item {
             background: rgba(255, 255, 255, 0.05);
             border-radius: 6px;
             padding: 12px;
         }
-        
-        .disk-header {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 6px;
-        }
-        
-        .disk-name {
-            font-weight: bold;
-            color: #fff;
-            font-size: 14px;
-        }
-        
-        .disk-percent {
-            color: #00d4ff;
-            font-size: 14px;
-        }
-        
+        .disk-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+        .disk-name { font-weight: bold; color: #fff; font-size: 14px; }
+        .disk-percent { color: #00d4ff; font-size: 14px; }
         .disk-bar {
             height: 6px;
             background: rgba(255, 255, 255, 0.1);
             border-radius: 3px;
             overflow: hidden;
         }
-        
-        .disk-bar-fill {
-            height: 100%;
-            border-radius: 3px;
-            transition: width 0.3s ease;
-        }
-        
-        .disk-bar-fill.low {
-            background: linear-gradient(90deg, #00ff88, #00d4ff);
-        }
-        
-        .disk-bar-fill.medium {
-            background: linear-gradient(90deg, #ffaa00, #ff8800);
-        }
-        
-        .disk-bar-fill.high {
-            background: linear-gradient(90deg, #ff4444, #ff0000);
-        }
-        
+        .disk-bar-fill { height: 100%; border-radius: 3px; transition: width 0.3s ease; }
+        .disk-bar-fill.low { background: linear-gradient(90deg, #00ff88, #00d4ff); }
+        .disk-bar-fill.medium { background: linear-gradient(90deg, #ffaa00, #ff8800); }
+        .disk-bar-fill.high { background: linear-gradient(90deg, #ff4444, #ff0000); }
         .disk-info {
             display: flex;
             justify-content: space-between;
@@ -182,16 +103,8 @@
             font-size: 11px;
             color: #888;
         }
-        
-        .process-container {
-            grid-column: 1 / -1;
-        }
-        
-        .process-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        
+        .process-container { grid-column: 1 / -1; }
+        .process-table { width: 100%; border-collapse: collapse; }
         .process-table th {
             background: rgba(0, 212, 255, 0.1);
             padding: 10px;
@@ -201,29 +114,15 @@
             user-select: none;
             font-size: 13px;
         }
-        
-        .process-table th:hover {
-            background: rgba(0, 212, 255, 0.2);
-        }
-        
-        .process-table th.sorted::after {
-            content: ' ▼';
-        }
-        
-        .process-table th.sorted.reverse::after {
-            content: ' ▲';
-        }
-        
+        .process-table th:hover { background: rgba(0, 212, 255, 0.2); }
+        .process-table th.sorted::after { content: ' ▼'; }
+        .process-table th.sorted.reverse::after { content: ' ▲'; }
         .process-table td {
             padding: 8px 10px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.03);
             font-size: 13px;
         }
-        
-        .process-table tr:hover {
-            background: rgba(255, 255, 255, 0.03);
-        }
-        
+        .process-table tr:hover { background: rgba(255, 255, 255, 0.03); }
         .kill-btn {
             background: linear-gradient(135deg, #ff4444, #cc0000);
             color: white;
@@ -232,17 +131,9 @@
             border-radius: 3px;
             cursor: pointer;
             font-size: 11px;
-            transition: all 0.2s;
         }
-        
-        .kill-btn:hover {
-            background: linear-gradient(135deg, #ff6666, #ff0000);
-        }
-        
-        .progress-cell {
-            width: 100px;
-        }
-        
+        .kill-btn:hover { background: linear-gradient(135deg, #ff6666, #ff0000); }
+        .progress-cell { width: 100px; }
         .progress-bar {
             height: 18px;
             background: rgba(255, 255, 255, 0.05);
@@ -250,13 +141,7 @@
             overflow: hidden;
             position: relative;
         }
-        
-        .progress-bar-fill {
-            height: 100%;
-            border-radius: 9px;
-            transition: width 0.2s ease;
-        }
-        
+        .progress-bar-fill { height: 100%; border-radius: 9px; transition: width 0.2s ease; }
         .progress-bar-text {
             position: absolute;
             top: 50%;
@@ -266,20 +151,13 @@
             color: #fff;
             text-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
         }
-        
         .sessions-section {
             grid-column: 1 / -1;
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 15px;
         }
-        
-        .session-list {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        
+        .session-list { display: flex; flex-direction: column; gap: 8px; }
         .session-item {
             background: rgba(255, 255, 255, 0.05);
             border-radius: 6px;
@@ -288,23 +166,9 @@
             justify-content: space-between;
             align-items: center;
         }
-        
-        .session-info {
-            flex: 1;
-        }
-        
-        .session-username {
-            font-weight: bold;
-            color: #fff;
-            font-size: 14px;
-        }
-        
-        .session-details {
-            font-size: 11px;
-            color: #888;
-            margin-top: 2px;
-        }
-        
+        .session-info { flex: 1; }
+        .session-username { font-weight: bold; color: #fff; font-size: 14px; }
+        .session-details { font-size: 11px; color: #888; margin-top: 2px; }
         .session-status {
             display: inline-block;
             padding: 3px 8px;
@@ -312,17 +176,8 @@
             font-size: 11px;
             margin-left: 8px;
         }
-        
-        .session-status.active {
-            background: rgba(0, 255, 136, 0.2);
-            color: #00ff88;
-        }
-        
-        .session-actions {
-            display: flex;
-            gap: 8px;
-        }
-        
+        .session-status.active { background: rgba(0, 255, 136, 0.2); color: #00ff88; }
+        .session-actions { display: flex; gap: 8px; }
         .action-btn {
             background: linear-gradient(135deg, #00d4ff, #0088cc);
             color: white;
@@ -331,27 +186,11 @@
             border-radius: 4px;
             cursor: pointer;
             font-size: 12px;
-            transition: all 0.2s;
         }
-        
-        .action-btn:hover {
-            background: linear-gradient(135deg, #00e5ff, #0099dd);
-        }
-        
-        .action-btn.screenshot {
-            background: linear-gradient(135deg, #aa66ff, #8800ff);
-        }
-        
-        .action-btn.screenshot:hover {
-            background: linear-gradient(135deg, #bb77ff, #9911ff);
-        }
-        
-        .chat-container {
-            display: flex;
-            flex-direction: column;
-            height: 350px;
-        }
-        
+        .action-btn:hover { background: linear-gradient(135deg, #00e5ff, #0099dd); }
+        .action-btn.screenshot { background: linear-gradient(135deg, #aa66ff, #8800ff); }
+        .action-btn.screenshot:hover { background: linear-gradient(135deg, #bb77ff, #9911ff); }
+        .chat-container { display: flex; flex-direction: column; height: 350px; }
         .chat-messages {
             flex: 1;
             overflow-y: auto;
@@ -360,50 +199,26 @@
             border-radius: 6px;
             margin-bottom: 10px;
         }
-        
         .chat-message {
             margin-bottom: 8px;
             padding: 8px;
             border-radius: 6px;
             max-width: 85%;
         }
-        
         .chat-message.admin {
             background: rgba(0, 212, 255, 0.2);
             margin-left: auto;
             border: 1px solid rgba(0, 212, 255, 0.3);
         }
-        
         .chat-message.user {
             background: rgba(0, 255, 136, 0.2);
             margin-right: auto;
             border: 1px solid rgba(0, 255, 136, 0.3);
         }
-        
-        .chat-sender {
-            font-size: 11px;
-            color: #888;
-            margin-bottom: 2px;
-        }
-        
-        .chat-text {
-            color: #fff;
-            word-break: break-word;
-            font-size: 13px;
-        }
-        
-        .chat-time {
-            font-size: 10px;
-            color: #666;
-            margin-top: 2px;
-            text-align: right;
-        }
-        
-        .chat-input-container {
-            display: flex;
-            gap: 8px;
-        }
-        
+        .chat-sender { font-size: 11px; color: #888; margin-bottom: 2px; }
+        .chat-text { color: #fff; word-break: break-word; font-size: 13px; }
+        .chat-time { font-size: 10px; color: #666; margin-top: 2px; text-align: right; }
+        .chat-input-container { display: flex; gap: 8px; }
         .chat-input {
             flex: 1;
             background: rgba(255, 255, 255, 0.05);
@@ -414,11 +229,7 @@
             font-size: 13px;
             outline: none;
         }
-        
-        .chat-input:focus {
-            border-color: #00d4ff;
-        }
-        
+        .chat-input:focus { border-color: #00d4ff; }
         .send-btn {
             background: linear-gradient(135deg, #00ff88, #00cc66);
             color: white;
@@ -427,13 +238,8 @@
             border-radius: 4px;
             cursor: pointer;
             font-size: 13px;
-            transition: all 0.2s;
         }
-        
-        .send-btn:hover {
-            background: linear-gradient(135deg, #00ffaa, #00dd77);
-        }
-        
+        .send-btn:hover { background: linear-gradient(135deg, #00ffaa, #00dd77); }
         .screenshot-modal {
             display: none;
             position: fixed;
@@ -447,24 +253,14 @@
             align-items: center;
             padding: 15px;
         }
-        
-        .screenshot-modal.active {
-            display: flex;
-        }
-        
-        .screenshot-content {
-            max-width: 90%;
-            max-height: 90%;
-            position: relative;
-        }
-        
+        .screenshot-modal.active { display: flex; }
+        .screenshot-content { max-width: 90%; max-height: 90%; position: relative; }
         .screenshot-content img {
             max-width: 100%;
             max-height: 80vh;
             border-radius: 6px;
             box-shadow: 0 0 30px rgba(0, 212, 255, 0.3);
         }
-        
         .screenshot-close {
             position: absolute;
             top: -35px;
@@ -477,14 +273,7 @@
             cursor: pointer;
             font-size: 13px;
         }
-        
-        .no-sessions {
-            text-align: center;
-            padding: 30px;
-            color: #888;
-            font-size: 13px;
-        }
-        
+        .no-sessions { text-align: center; padding: 30px; color: #888; font-size: 13px; }
         .toast {
             position: fixed;
             bottom: 20px;
@@ -496,59 +285,21 @@
             z-index: 2000;
             animation: slideIn 0.3s ease;
         }
-        
-        .toast.success {
-            background: linear-gradient(135deg, #00ff88, #00cc66);
-        }
-        
-        .toast.error {
-            background: linear-gradient(135deg, #ff4444, #cc0000);
-        }
-        
+        .toast.success { background: linear-gradient(135deg, #00ff88, #00cc66); }
+        .toast.error { background: linear-gradient(135deg, #ff4444, #cc0000); }
         @keyframes slideIn {
-            from {
-                transform: translateX(100%);
-                opacity: 0;
-            }
-            to {
-                transform: translateX(0);
-                opacity: 1;
-            }
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
         }
-        
         @media (max-width: 1200px) {
-            .grid {
-                grid-template-columns: 1fr;
-            }
-            
-            .sessions-section {
-                grid-template-columns: 1fr;
-            }
+            .grid { grid-template-columns: 1fr; }
+            .sessions-section { grid-template-columns: 1fr; }
         }
-        
-        .process-scroll {
-            max-height: 350px;
-            overflow-y: auto;
-        }
-        
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        
-        ::-webkit-scrollbar-track {
-            background: rgba(255, 255, 255, 0.03);
-            border-radius: 3px;
-        }
-        
-        ::-webkit-scrollbar-thumb {
-            background: rgba(0, 212, 255, 0.2);
-            border-radius: 3px;
-        }
-        
-        ::-webkit-scrollbar-thumb:hover {
-            background: rgba(0, 212, 255, 0.4);
-        }
+        .process-scroll { max-height: 350px; overflow-y: auto; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb { background: rgba(0, 212, 255, 0.2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(0, 212, 255, 0.4); }
     </style>
 </head>
 <body>
@@ -578,18 +329,12 @@
         <div class="grid">
             <div class="card">
                 <h2>📊 CPU 使用率 (每秒刷新)</h2>
-                <div class="chart-container">
-                    <canvas id="cpuChart"></canvas>
-                </div>
+                <div class="chart-container"><canvas id="cpuChart"></canvas></div>
             </div>
-            
             <div class="card">
                 <h2>💾 内存使用率 (每秒刷新)</h2>
-                <div class="chart-container">
-                    <canvas id="memoryChart"></canvas>
-                </div>
+                <div class="chart-container"><canvas id="memoryChart"></canvas></div>
             </div>
-            
             <div class="card">
                 <h2>💽 磁盘空间</h2>
                 <div class="disk-list" id="diskList">
@@ -599,7 +344,7 @@
         </div>
         
         <div class="card process-container">
-            <h2>🔧 进程列表 (每秒刷新) - 点击表头排序</h2>
+            <h2>🔧 进程列表 (每2秒刷新) - 点击表头排序</h2>
             <div class="process-scroll">
                 <table class="process-table">
                     <thead>
@@ -630,7 +375,6 @@
                     <div class="no-sessions">暂无在线用户</div>
                 </div>
             </div>
-            
             <div class="card">
                 <h2>💬 聊天界面 - 后端可回复</h2>
                 <div class="chat-container">
@@ -661,7 +405,6 @@
         let currentSort = 'pid';
         let sortReverse = true;
         let currentProcesses = [];
-        let isSorting = false;
         
         const maxDataPoints = 60;
         let cpuData = new Array(maxDataPoints).fill(0);
@@ -671,69 +414,30 @@
         function formatBytes(bytes) {
             const GB = 1024 * 1024 * 1024;
             const MB = 1024 * 1024;
-            
-            if (bytes >= GB) {
-                return (bytes / GB).toFixed(2) + ' GB';
-            } else if (bytes >= MB) {
-                return (bytes / MB).toFixed(2) + ' MB';
-            } else {
-                return (bytes / 1024).toFixed(2) + ' KB';
-            }
+            if (bytes >= GB) return (bytes / GB).toFixed(2) + ' GB';
+            if (bytes >= MB) return (bytes / MB).toFixed(2) + ' MB';
+            return (bytes / 1024).toFixed(2) + ' KB';
         }
         
         function initCharts() {
             const chartOptions = {
                 responsive: true,
                 maintainAspectRatio: false,
-                animation: {
-                    duration: 0
-                },
+                animation: { duration: 0 },
                 scales: {
                     x: {
-                        grid: {
-                            color: 'rgba(255, 255, 255, 0.03)'
-                        },
-                        ticks: {
-                            color: '#888',
-                            maxTicksLimit: 8,
-                            maxRotation: 0
-                        }
+                        grid: { color: 'rgba(255, 255, 255, 0.03)' },
+                        ticks: { color: '#888', maxTicksLimit: 8, maxRotation: 0 }
                     },
                     y: {
                         min: 0,
                         max: 100,
-                        grid: {
-                            color: 'rgba(255, 255, 255, 0.03)'
-                        },
-                        ticks: {
-                            color: '#888',
-                            callback: function(value) {
-                                return value + '%';
-                            }
-                        }
+                        grid: { color: 'rgba(255, 255, 255, 0.03)' },
+                        ticks: { color: '#888', callback: v => v + '%' }
                     }
                 },
-                plugins: {
-                    legend: {
-                        display: false
-                    },
-                    tooltip: {
-                        backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                        titleColor: '#fff',
-                        bodyColor: '#fff',
-                        borderColor: 'rgba(0, 212, 255, 0.3)',
-                        borderWidth: 1
-                    }
-                },
-                elements: {
-                    point: {
-                        radius: 0,
-                        hoverRadius: 3
-                    },
-                    line: {
-                        tension: 0.3
-                    }
-                }
+                plugins: { legend: { display: false } },
+                elements: { point: { radius: 0, hoverRadius: 3 }, line: { tension: 0.3 } }
             };
             
             const cpuCtx = document.getElementById('cpuChart').getContext('2d');
@@ -793,40 +497,25 @@
                 document.getElementById('connectionStatus').className = 'disconnected';
             });
             
-            socket.on('connection_status', function(data) {
-                if (data.status === 'connected') {
-                    document.getElementById('connectionStatus').textContent = '✓ 已连接到服务器';
-                    document.getElementById('connectionStatus').className = 'connected';
-                }
-            });
-            
             socket.on('initial_data', function(data) {
                 if (data.cpu_history && data.cpu_history.length > 0) {
                     const fillCount = maxDataPoints - data.cpu_history.length;
                     cpuData = new Array(fillCount).fill(0).concat(data.cpu_history);
                     memoryData = new Array(fillCount).fill(0).concat(data.memory_history);
                     labels = new Array(fillCount).fill('').concat(data.timestamps);
-                    
                     if (cpuData.length > maxDataPoints) {
                         cpuData = cpuData.slice(-maxDataPoints);
                         memoryData = memoryData.slice(-maxDataPoints);
                         labels = labels.slice(-maxDataPoints);
                     }
                 }
-                
-                if (data.system_info) {
-                    updateSystemInfo(data.system_info);
-                }
-                
+                if (data.system_info) updateSystemInfo(data.system_info);
                 if (data.processes && data.processes.length > 0) {
                     currentProcesses = data.processes;
                     sortAndRenderProcesses();
                 }
-                
-                if (data.sessions) {
-                    updateSessions(data.sessions);
-                }
-                
+                if (data.partitions) updateDiskList(data.partitions);
+                if (data.sessions) updateSessions(data.sessions);
                 cpuChart.update('none');
                 memoryChart.update('none');
             });
@@ -837,10 +526,12 @@
             });
             
             socket.on('process_update', function(data) {
-                if (!isSorting) {
-                    currentProcesses = data.processes;
-                    sortAndRenderProcesses();
-                }
+                currentProcesses = data.processes;
+                sortAndRenderProcesses();
+            });
+            
+            socket.on('disk_update', function(data) {
+                updateDiskList(data.partitions);
             });
             
             socket.on('sessions_update', function(data) {
@@ -852,25 +543,17 @@
             });
             
             socket.on('chat_history', function(data) {
-                data.messages.forEach(function(msg) {
-                    addChatMessage(msg, false);
-                });
+                data.messages.forEach(function(msg) { addChatMessage(msg, false); });
             });
             
             socket.on('screenshot_result', function(data) {
-                if (data.image) {
-                    showScreenshot(data.image);
-                } else {
-                    showToast('截图失败', 'error');
-                }
+                if (data.image) showScreenshot(data.image);
+                else showToast('截图失败', 'error');
             });
             
             socket.on('kill_result', function(data) {
-                if (data.success) {
-                    showToast('进程 ' + data.pid + ' 已终止', 'success');
-                } else {
-                    showToast('终止失败: ' + data.error, 'error');
-                }
+                if (data.success) showToast('进程 ' + data.pid + ' 已终止', 'success');
+                else showToast('终止失败: ' + data.error, 'error');
             });
         }
         
@@ -878,8 +561,6 @@
             document.getElementById('cpuValue').textContent = systemInfo.cpu_percent.toFixed(1);
             document.getElementById('memoryValue').textContent = systemInfo.memory_percent.toFixed(1);
             document.getElementById('memoryUsed').textContent = (systemInfo.memory_used / (1024 * 1024 * 1024)).toFixed(1);
-            
-            updateDiskList(systemInfo.partitions);
         }
         
         function updateCharts(data) {
@@ -888,7 +569,6 @@
                 cpuData = new Array(fillCount).fill(0).concat(data.cpu_history);
                 memoryData = new Array(fillCount).fill(0).concat(data.memory_history);
                 labels = new Array(fillCount).fill('').concat(data.timestamps);
-                
                 if (cpuData.length > maxDataPoints) {
                     cpuData = cpuData.slice(-maxDataPoints);
                     memoryData = memoryData.slice(-maxDataPoints);
@@ -896,19 +576,13 @@
                 }
             } else {
                 const currentTime = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                
-                cpuData.shift();
-                cpuData.push(data.system_info.cpu_percent);
-                memoryData.shift();
-                memoryData.push(data.system_info.memory_percent);
-                labels.shift();
-                labels.push(currentTime);
+                cpuData.shift(); cpuData.push(data.system_info.cpu_percent);
+                memoryData.shift(); memoryData.push(data.system_info.memory_percent);
+                labels.shift(); labels.push(currentTime);
             }
-            
             cpuChart.data.labels = labels;
             cpuChart.data.datasets[0].data = cpuData;
             cpuChart.update('none');
-            
             memoryChart.data.labels = labels;
             memoryChart.data.datasets[0].data = memoryData;
             memoryChart.update('none');
@@ -916,21 +590,15 @@
         
         function updateDiskList(partitions) {
             const diskList = document.getElementById('diskList');
-            
             if (!partitions || partitions.length === 0) {
                 diskList.innerHTML = '<div class="no-sessions">没有找到磁盘分区</div>';
                 return;
             }
-            
             let html = '';
             partitions.forEach(function(partition) {
                 let barClass = 'low';
-                if (partition.percent > 80) {
-                    barClass = 'high';
-                } else if (partition.percent > 50) {
-                    barClass = 'medium';
-                }
-                
+                if (partition.percent > 80) barClass = 'high';
+                else if (partition.percent > 50) barClass = 'medium';
                 html += `
                     <div class="disk-item">
                         <div class="disk-header">
@@ -948,7 +616,6 @@
                     </div>
                 `;
             });
-            
             diskList.innerHTML = html;
         }
         
@@ -956,18 +623,12 @@
             return processes.slice().sort(function(a, b) {
                 let aVal = a[sortBy];
                 let bVal = b[sortBy];
-                
                 if (typeof aVal === 'string') {
                     aVal = aVal.toLowerCase();
                     bVal = bVal.toLowerCase();
                 }
-                
-                if (aVal < bVal) {
-                    return reverse ? 1 : -1;
-                }
-                if (aVal > bVal) {
-                    return reverse ? -1 : 1;
-                }
+                if (aVal < bVal) return reverse ? 1 : -1;
+                if (aVal > bVal) return reverse ? -1 : 1;
                 return 0;
             });
         }
@@ -979,23 +640,14 @@
         
         function renderProcessTable(processes) {
             const tbody = document.getElementById('processTable');
-            
             if (!processes || processes.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="6" style="text-align: center; padding: 30px; color: #888;">
-                            没有找到进程
-                        </td>
-                    </tr>
-                `;
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px; color: #888;">没有找到进程</td></tr>';
                 return;
             }
-            
             let html = '';
             processes.slice(0, 100).forEach(function(proc) {
                 let cpuColor = proc.cpu_percent > 50 ? '#ff4444' : '#00d4ff';
                 let memColor = proc.memory_percent > 50 ? '#ff4444' : '#aa66ff';
-                
                 html += `
                     <tr>
                         <td>${proc.pid}</td>
@@ -1013,24 +665,19 @@
                             </div>
                         </td>
                         <td>${proc.status}</td>
-                        <td>
-                            <button class="kill-btn" onclick="killProcess(${proc.pid})">终止</button>
-                        </td>
+                        <td><button class="kill-btn" onclick="killProcess(${proc.pid})">终止</button></td>
                     </tr>
                 `;
             });
-            
             tbody.innerHTML = html;
         }
         
         function updateSessions(sessions) {
             const sessionList = document.getElementById('sessionList');
-            
             if (!sessions || sessions.length === 0) {
                 sessionList.innerHTML = '<div class="no-sessions">暂无在线用户</div>';
                 return;
             }
-            
             let html = '';
             sessions.forEach(function(session) {
                 html += `
@@ -1038,9 +685,7 @@
                         <div class="session-info">
                             <span class="session-username">${session.username}</span>
                             <span class="session-status ${session.state.toLowerCase()}">${session.state}</span>
-                            <div class="session-details">
-                                会话ID: ${session.session_id} | 域: ${session.domain || '本地'} | ${session.session_name}
-                            </div>
+                            <div class="session-details">会话ID: ${session.session_id} | 域: ${session.domain || '本地'} | ${session.session_name}</div>
                         </div>
                         <div class="session-actions">
                             <button class="action-btn" onclick="sendToSession(${session.session_id})">发消息</button>
@@ -1049,7 +694,6 @@
                     </div>
                 `;
             });
-            
             sessionList.innerHTML = html;
         }
         
@@ -1092,31 +736,22 @@
         }
         
         function handleKeyPress(event) {
-            if (event.key === 'Enter') {
-                sendChatMessage();
-            }
+            if (event.key === 'Enter') sendChatMessage();
         }
         
         function addChatMessage(data, scrollToBottom) {
             if (scrollToBottom === undefined) scrollToBottom = true;
-            
             const chatMessages = document.getElementById('chatMessages');
             const messageDiv = document.createElement('div');
             messageDiv.className = 'chat-message ' + data.sender;
-            
             const senderLabel = data.sender === 'admin' ? '前端管理员' : '后端用户';
-            
             messageDiv.innerHTML = `
                 <div class="chat-sender">${senderLabel}</div>
                 <div class="chat-text">${escapeHtml(data.message)}</div>
                 <div class="chat-time">${data.timestamp}</div>
             `;
-            
             chatMessages.appendChild(messageDiv);
-            
-            if (scrollToBottom) {
-                chatMessages.scrollTop = chatMessages.scrollHeight;
-            }
+            if (scrollToBottom) chatMessages.scrollTop = chatMessages.scrollHeight;
         }
         
         function escapeHtml(text) {
@@ -1127,24 +762,16 @@
         
         function showToast(message, type) {
             const existing = document.querySelector('.toast');
-            if (existing) {
-                existing.remove();
-            }
-            
+            if (existing) existing.remove();
             const toast = document.createElement('div');
             toast.className = 'toast ' + type;
             toast.textContent = message;
             document.body.appendChild(toast);
-            
             setTimeout(function() {
                 if (toast.parentNode) {
                     toast.style.opacity = '0';
                     toast.style.transition = 'opacity 0.3s';
-                    setTimeout(function() {
-                        if (toast.parentNode) {
-                            document.body.removeChild(toast);
-                        }
-                    }, 300);
+                    setTimeout(function() { if (toast.parentNode) document.body.removeChild(toast); }, 300);
                 }
             }, 2500);
         }
@@ -1152,38 +779,27 @@
         document.querySelectorAll('.process-table th[data-sort]').forEach(function(th) {
             th.addEventListener('click', function() {
                 const sortBy = this.getAttribute('data-sort');
-                isSorting = true;
-                
                 if (currentSort === sortBy) {
                     sortReverse = !sortReverse;
                 } else {
                     currentSort = sortBy;
                     sortReverse = true;
                 }
-                
                 document.querySelectorAll('.process-table th').forEach(function(t) {
                     t.classList.remove('sorted', 'reverse');
                 });
-                
                 this.classList.add('sorted');
-                if (!sortReverse) {
-                    this.classList.add('reverse');
-                }
-                
+                if (!sortReverse) this.classList.add('reverse');
                 sortAndRenderProcesses();
             });
         });
         
         document.getElementById('screenshotModal').addEventListener('click', function(e) {
-            if (e.target === this) {
-                closeScreenshot();
-            }
+            if (e.target === this) closeScreenshot();
         });
         
         document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') {
-                closeScreenshot();
-            }
+            if (e.key === 'Escape') closeScreenshot();
         });
         
         document.addEventListener('DOMContentLoaded', function() {
